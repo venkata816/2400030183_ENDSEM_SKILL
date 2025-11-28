@@ -1,0 +1,363 @@
+<!-- ...existing code... -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Notes App</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f2f2f7;
+        padding: 30px;
+        max-width: 800px;
+        margin: auto;
+    }
+
+    h2 {
+        text-align: center;
+    }
+
+    #noteInput {
+        width: 100%;
+        padding: 10px;
+        font-size: 16px;
+        margin-bottom: 10px;
+    }
+
+    button {
+        padding: 10px 15px;
+        font-size: 14px;
+        cursor: pointer;
+        margin-right: 5px;
+    }
+
+    #notesList, #booksList {
+        margin-top: 20px;
+        list-style: none;
+        padding: 0;
+    }
+
+    li {
+        background: white;
+        padding: 12px;
+        margin-bottom: 10px;
+        border-radius: 5px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .btn-edit {
+        background: #007aff;
+        border: none;
+        color: white;
+        border-radius: 4px;
+    }
+
+    .btn-delete {
+        background: #ff3b30;
+        border: none;
+        color: white;
+        border-radius: 4px;
+    }
+
+    /* Added styles for preview and info */
+    .preview-area {
+        background: #fff;
+        border-radius: 6px;
+        padding: 10px;
+        min-height: 50px;
+        margin-top: 6px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        white-space: pre-wrap;
+    }
+
+    .controls-row {
+        margin-top: 8px;
+    }
+
+    #noteCount {
+        margin-top: 8px;
+        font-size: 14px;
+        color: #333;
+    }
+
+    /* Book / folder UI */
+    .folder {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 10px;
+        margin-bottom: 10px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    .folder h4 {
+        margin: 0 0 8px 0;
+        font-size: 15px;
+    }
+
+    .book-item {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 0;
+        border-top: 1px dashed #eee;
+    }
+
+    .book-item:first-child { border-top: none; }
+</style>
+</head>
+
+<body>
+
+<h2>📒 Student Notes App</h2>
+
+<textarea id="noteInput" rows="3" placeholder="Write your note here or type a book keyword (e.g. 'Calculus')..."></textarea>
+
+<div class="controls-row">
+    <button id="addBtn">Add Note / Find Books</button>
+    <button id="demoBtn">Load Demo Notes</button>
+    <button id="clearBtn">Clear All</button>
+</div>
+
+<!-- Live preview -->
+<h3>Live Preview</h3>
+<div id="preview" class="preview-area">Start typing above to preview your note...</div>
+
+<h3>Notes</h3>
+<ul id="notesList"></ul>
+<div id="noteCount"></div>
+
+<h3>Books (matches)</h3>
+<ul id="booksList"></ul>
+
+<h3>Folders (by category)</h3>
+<div id="foldersList"></div>
+
+<script>
+    // ...existing code...
+    document.addEventListener("DOMContentLoaded", init);
+
+    // sample books database
+    const sampleBooks = [
+        { title: "Calculus: Early Transcendentals", author: "James Stewart", category: "Mathematics" },
+        { title: "Engineering Mathematics", author: "K.A. Stroud", category: "Mathematics" },
+        { title: "Introduction to Algorithms", author: "Cormen, Leiserson, Rivest", category: "Computer Science" },
+        { title: "Clean Code", author: "Robert C. Martin", category: "Computer Science" },
+        { title: "Organic Chemistry", author: "Paula Yurkanis Bruice", category: "Chemistry" },
+        { title: "Physics for Scientists and Engineers", author: "Serway & Jewett", category: "Physics" }
+    ];
+
+    function init() {
+        document.getElementById('addBtn').addEventListener('click', addNote);
+        document.getElementById('demoBtn').addEventListener('click', loadDemo);
+        document.getElementById('clearBtn').addEventListener('click', clearAll);
+        document.getElementById('noteInput').addEventListener('input', updatePreview);
+        loadNotes();
+        loadBooks();
+        updatePreview();
+    }
+
+    function getNotes() {
+        return JSON.parse(localStorage.getItem("notes") || "[]");
+    }
+
+    function saveNotes(notes) {
+        localStorage.setItem("notes", JSON.stringify(notes));
+    }
+
+    function getStoredBooks() {
+        return JSON.parse(localStorage.getItem("books") || "[]");
+    }
+
+    function saveStoredBooks(books) {
+        localStorage.setItem("books", JSON.stringify(books));
+    }
+
+    function loadNotes() {
+        const notes = getNotes();
+        const list = document.getElementById("notesList");
+        const count = document.getElementById("noteCount");
+        list.innerHTML = "";
+
+        notes.forEach((note, index) => {
+            const li = document.createElement('li');
+
+            const span = document.createElement('span');
+            span.textContent = note;
+
+            const controls = document.createElement('div');
+
+            const editBtn = document.createElement('button');
+            editBtn.className = 'btn-edit';
+            editBtn.textContent = 'Edit';
+            editBtn.addEventListener('click', () => editNote(index));
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn-delete';
+            delBtn.textContent = 'Delete';
+            delBtn.addEventListener('click', () => deleteNote(index));
+
+            controls.appendChild(editBtn);
+            controls.appendChild(delBtn);
+
+            li.appendChild(span);
+            li.appendChild(controls);
+            list.appendChild(li);
+        });
+
+        count.textContent = `Total notes: ${notes.length}`;
+    }
+
+    function loadBooks() {
+        const books = getStoredBooks();
+        const booksList = document.getElementById("booksList");
+        const folders = document.getElementById("foldersList");
+        booksList.innerHTML = "";
+        folders.innerHTML = "";
+
+        // render books list
+        books.forEach((b, i) => {
+            const li = document.createElement('li');
+            li.className = 'book-item';
+            li.innerHTML = `<div><strong>${escapeHtml(b.title)}</strong><div style="font-size:12px;color:#555">${escapeHtml(b.author)}</div></div>
+                            <div style="font-size:12px;color:#666">${escapeHtml(b.category)}</div>`;
+            booksList.appendChild(li);
+        });
+
+        // group by category into folders
+        const byCategory = books.reduce((acc, b) => {
+            acc[b.category] = acc[b.category] || [];
+            acc[b.category].push(b);
+            return acc;
+        }, {});
+
+        for (const category in byCategory) {
+            const div = document.createElement('div');
+            div.className = 'folder';
+            const header = document.createElement('h4');
+            header.textContent = `${category} (${byCategory[category].length})`;
+            div.appendChild(header);
+
+            byCategory[category].forEach(book => {
+                const p = document.createElement('div');
+                p.className = 'book-item';
+                p.innerHTML = `<div>${escapeHtml(book.title)}</div><div style="font-size:12px;color:#666">${escapeHtml(book.author)}</div>`;
+                div.appendChild(p);
+            });
+
+            folders.appendChild(div);
+        }
+    }
+
+    function addNote() {
+        const input = document.getElementById("noteInput");
+        const raw = input.value.trim();
+        if (raw === "") {
+            alert("Please write a note or a book keyword!");
+            return;
+        }
+
+        // find matching books by title or author
+        const q = raw.toLowerCase();
+        const matches = sampleBooks.filter(b =>
+            b.title.toLowerCase().includes(q) ||
+            b.author.toLowerCase().includes(q) ||
+            b.category.toLowerCase().includes(q)
+        );
+
+        if (matches.length > 0) {
+            // merge matches into stored books (avoid duplicates by title+author)
+            const stored = getStoredBooks();
+            const combined = [...stored];
+            matches.forEach(m => {
+                const exists = combined.find(s => s.title === m.title && s.author === m.author);
+                if (!exists) combined.push(m);
+            });
+            saveStoredBooks(combined);
+            loadBooks();
+            // put a friendly message into notes as well
+            const notes = getNotes();
+            notes.push(`Found ${matches.length} book(s) for "${raw}"`);
+            saveNotes(notes);
+            loadNotes();
+            input.value = "";
+            updatePreview();
+            return;
+        }
+
+        // fallback: add as plain note
+        const notes = getNotes();
+        notes.push(raw);
+        saveNotes(notes);
+        input.value = "";
+        updatePreview();
+        loadNotes();
+    }
+
+    function editNote(index) {
+        const notes = getNotes();
+        const current = notes[index] || "";
+        const newNote = prompt("Edit your note:", current);
+
+        if (newNote !== null) {
+            notes[index] = newNote;
+            saveNotes(notes);
+            loadNotes();
+        }
+    }
+
+    function deleteNote(index) {
+        const notes = getNotes();
+        if (index >= 0 && index < notes.length) {
+            notes.splice(index, 1);
+            saveNotes(notes);
+            loadNotes();
+        }
+    }
+
+    function updatePreview() {
+        const input = document.getElementById("noteInput");
+        const preview = document.getElementById("preview");
+        const text = input.value.trim();
+        preview.textContent = text || "Start typing above to preview your note...";
+    }
+
+    function loadDemo() {
+        const demo = [
+            "Lecture 1: Calculus — Review limits and derivatives.",
+            "Buy: Engineering Mathematics textbook (3rd edition).",
+            "Prepare slides for Wednesday's presentation."
+        ];
+        saveNotes(demo);
+        loadNotes();
+        document.getElementById('noteInput').value = demo[0];
+        updatePreview();
+    }
+
+    function clearAll() {
+        if (!confirm("Clear all notes and books? This cannot be undone.")) return;
+        saveNotes([]);
+        saveStoredBooks([]);
+        loadNotes();
+        loadBooks();
+        document.getElementById('noteInput').value = "";
+        updatePreview();
+    }
+
+    // small helper to avoid simple HTML injection when inserting text
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+</script>
+
+</body>
+</html>
+<!-- ...existing code... -->
